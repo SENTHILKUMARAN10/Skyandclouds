@@ -11,11 +11,7 @@ A real-time watch-party website for couples, friends and families.
 - Synchronized play, pause, seek and restart for direct video URLs
 - Responsive layouts for phones, tablets, laptops, desktops and landscape screens
 - Local camera preview and group-call shortcut
-- Official Netflix, Prime Video, ZEE5 and YouTube launchers
-
-## Important OTT note
-
-Netflix, Prime Video and ZEE5 use protected playback and do not allow third-party websites to embed or control their players. Open the same title in the official app and use Sky & Clouds for presence, chat and reactions. Direct browser-playable video links can synchronize inside the site.
+- Welcome screen, watch-party guide and direct invitation links
 
 ## Production
 

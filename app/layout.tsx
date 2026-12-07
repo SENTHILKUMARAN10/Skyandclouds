@@ -1,9 +1,17 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0b1020",
+};
 
 export const metadata: Metadata = {
   title: "Sky & Clouds — Watch Together",
-  description: "Watch videos together in a shared room with synchronized playback, chat and reactions.",
+  description:
+    "Watch videos together in a shared room with synchronized playback, chat and reactions.",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",

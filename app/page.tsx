@@ -1,4 +1,5 @@
 "use client";
+import { Landing, Splash } from "./Welcome";
 import {
   FormEvent,
   useCallback,
@@ -12,7 +13,6 @@ import {
   Cloud,
   Copy,
   ExternalLink,
-  Heart,
   Link2,
   LogOut,
   MessageCircle,
@@ -48,12 +48,6 @@ type Snap = {
   messages: Msg[];
   serverTime: number;
 };
-const ott = [
-  ["Netflix", "N", "https://www.netflix.com/browse", "netflix"],
-  ["Prime Video", "prime", "https://www.primevideo.com/", "prime"],
-  ["ZEE5", "Z5", "https://www.zee5.com/", "zee5"],
-  ["YouTube", "▶", "https://www.youtube.com/", "youtube"],
-];
 const colors = [
   "#7c6cff",
   "#ff5f91",
@@ -75,7 +69,9 @@ async function post(body: Record<string, unknown>) {
   return d;
 }
 export default function Home() {
-  const [view, setView] = useState<"login" | "room">("login"),
+  const [view, setView] = useState<"splash" | "landing" | "login" | "room">(
+      "splash",
+    ),
     [mode, setMode] = useState<"join" | "create">("join"),
     [name, setName] = useState(""),
     [code, setCode] = useState(""),
@@ -110,12 +106,36 @@ export default function Home() {
         JSON.parse(localStorage.getItem("sky-profile") || "{}").name || "",
       );
     } catch {}
-    const q = new URLSearchParams(location.search).get("room");
-    if (q) {
-      setCode(q.toUpperCase());
-      setMode("join");
+    const params = new URLSearchParams(location.search);
+    const q = params.get("room"),
+      start = params.get("start");
+    if (q || start === "join" || start === "create") {
+      setCode(q?.toUpperCase() || "");
+      setMode(!q && start === "create" ? "create" : "join");
+      setView("login");
+      return;
     }
+    let skip = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    try {
+      skip = skip || sessionStorage.getItem("sky-welcome") === "seen";
+    } catch {}
+    if (skip) {
+      setView("landing");
+      return;
+    }
+    const timer = setTimeout(
+      () => setView((current) => (current === "splash" ? "landing" : current)),
+      1100,
+    );
+    return () => clearTimeout(timer);
   }, []);
+  useEffect(() => {
+    if (view === "landing") {
+      try {
+        sessionStorage.setItem("sky-welcome", "seen");
+      } catch {}
+    }
+  }, [view]);
   const [member, setMember] = useState(""),
     [offline, setOffline] = useState(false),
     [sending, setSending] = useState(false),
@@ -322,7 +342,7 @@ export default function Home() {
     pending.current = 0;
     queue.current = Promise.resolve();
     void post({ action: "leave", roomId: code, ...me }).catch(() => {});
-    setView("login");
+    setView("landing");
     setData(null);
     setMsg("");
     setError("");
@@ -333,41 +353,17 @@ export default function Home() {
     setCode("");
     history.replaceState(null, "", "/");
   }
+  if (view === "splash") return <Splash finish={() => setView("landing")} />;
+  if (view === "landing") return <Landing />;
   if (view === "login")
     return (
       <main className="login-page">
         <div className="aurora one" />
         <div className="aurora two" />
-        <section className="welcome">
-          <div className="brand-icon">
-            <Cloud />
-            <Sparkles />
-          </div>
-          <small>SKY & CLOUDS</small>
-          <h1>Movie nights feel closer when everyone is in sync.</h1>
-          <p>
-            Create a private room for your partner, friends or family. Watch
-            direct videos together, chat live and react from any device.
-          </p>
-          <div className="features">
-            <div>
-              <Users />
-              <b>Private rooms</b>
-              <span>One link invitation</span>
-            </div>
-            <div>
-              <Play />
-              <b>Live playback</b>
-              <span>Play and pause together</span>
-            </div>
-            <div>
-              <MessageCircle />
-              <b>Real-time chat</b>
-              <span>Messages and reactions</span>
-            </div>
-          </div>
-        </section>
         <section className="login-card">
+          <a href="/" className="homeLink">
+            ← Home
+          </a>
           <div className="mini-brand">
             <Cloud />
             Sky & Clouds
@@ -625,38 +621,6 @@ export default function Home() {
               </button>
               <span>{offline ? "Reconnecting…" : "Room connected"}</span>
             </div>
-          </section>
-          <section className="services">
-            <div className="section-head">
-              <div>
-                <small>OFFICIAL STREAMING APPS</small>
-                <h2>Watch with your subscription</h2>
-              </div>
-              <p>Open the same title, then stay connected here.</p>
-            </div>
-            <div className="service-grid">
-              {ott.map(([n, m, u, c]) => (
-                <a
-                  href={u}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={c}
-                  key={n}
-                >
-                  <span>{m}</span>
-                  <div>
-                    <b>{n}</b>
-                    <small>Open official app</small>
-                  </div>
-                  <ExternalLink />
-                </a>
-              ))}
-            </div>
-            <p className="ott-note">
-              <Heart fill="currentColor" />
-              Protected OTT players cannot be embedded. Never enter your
-              streaming password here.
-            </p>
           </section>
         </div>
         <aside>
