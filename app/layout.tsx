@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Sky & Clouds — Watch Together",
-  description: "A private long-distance movie night room for Senthil and Abhi.",
+  description: "Watch videos together in a shared room with synchronized playback, chat and reactions.",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
