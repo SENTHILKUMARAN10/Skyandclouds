@@ -27,37 +27,94 @@ body{--top-clearance:env(safe-area-inset-top,0px);padding:var(--top-clearance) e
 .splash .brand span{transform:scale(1.65);margin-bottom:12px;box-shadow:0 0 45px #8464ff55}
 @keyframes arrive{from{opacity:0;transform:translateY(8px)}}
 @media(prefers-reduced-motion:reduce){.splash .brand{animation:none}}
-.landing{max-width:1280px;margin:auto;padding:0 clamp(16px,4vw,56px)}
-.landing a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:9px;font-size:.92rem;font-weight:600}
-.landing header,.landing footer,.landing nav,.nightActions{display:flex;align-items:center}
-.landing header,.landing footer{justify-content:space-between;padding:22px 0}
-.landing nav{gap:30px;color:#d4d6eb}
-.outlineLink,.startLink{border-radius:12px;padding:12px 20px;border:1px solid #ffffff42}
-.startLink{background:#bbaaff;color:#15112c!important;border-color:transparent}
-.nightHero{border-radius:26px;overflow:hidden;background:linear-gradient(90deg,#0e1126 1%,#101126 27%,#10112600 71%),url('/movie-night.webp') right center/auto 100% no-repeat,#11162a;box-shadow:inset 0 0 0 1px #ffffff16}
-.nightHero>div{padding:clamp(50px,7vw,106px) 5%}
-.nightHero h1{font-size:clamp(48px,6.2vw,88px);line-height:1.02;letter-spacing:-.06em;margin:0}
-.nightHero em{font-family:Georgia,serif;font-weight:400;color:#d7c2ff}
-.nightHero p{max-width: min(390px,44%);line-height:1.65;color:#e0deef;margin:24px 0 30px}
+.landing{--gutter:clamp(20px,5vw,82px);max-width:1800px;margin:auto;color:#faf8ff;background:#090c19}
+.landing a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:10px;font-size:.94rem;font-weight:550;min-height:44px}
+.landing header,.landing footer,.landing nav,.nightActions,.heroCopy small{display:flex;align-items:center}
+.landing header,.landing footer{justify-content:space-between;padding:18px var(--gutter);gap:12px}
+.landing header{background:#090e23}
+.landing .brand{font-size:1.12rem;letter-spacing:-.035em}
+.landing nav{gap:34px;color:#dedff0}
+.landing nav a:hover,.landing footer a:hover{color:#d0b7ff}
+.landing .outlineLink,.landing .startLink{padding:0 22px;border-radius:100px;border:1px solid #ffffff47;background:#ffffff09}
+.landing .startLink{color:#171027;background:#d6c5ff;border-color:transparent;box-shadow:0 6px 34px #8163eb29}
+.nightHero{position:relative;isolation:isolate;display:grid;align-items:center;min-height:clamp(510px,44vw,780px);background:#080e24}
+.nightHero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#090c19,transparent 19%),linear-gradient(90deg,#080e24 0%,#080e24aa 26%,transparent 65%),url('/movie-night.webp') 70% center/cover no-repeat}
+.heroCopy{padding:50px var(--gutter) 64px}
+.nightHero h1,.landing h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-.052em;margin:0;line-height:1.02}
+.nightHero h1{font-size:clamp(52px,6.45vw,112px)}
+.landing em{color:#cdb8ff;font-weight:400}
+.heroCopy p{max-width:min(420px,45%);font-size:clamp(16px,1.25vw,20px);line-height:1.58;color:#dddfee;margin:24px 0 29px}
 .nightActions{gap:12px;flex-wrap:wrap}
-.nightGuide{padding:52px 0;border-bottom:1px solid #ffffff19}
-.nightGuide h2{font-size:clamp(26px,3vw,38px);letter-spacing:-.04em;margin:0 0 30px}
-.nightGuide>div{display:grid;grid-template-columns:repeat(3,1fr);gap:5%}
-.nightGuide svg{color:#baa7ff}
-.nightGuide h3{margin:14px 0 8px;font-size:1.15rem}
-.nightGuide p{margin:0;color:#afb8ce;line-height:1.65}
+.nightActions a{min-height:52px}
+.heroCopy small{gap:8px;color:#bec2d7;margin-top:19px;font-size:.79rem}
+.heroCopy small svg{flex:none}
+.nightGuide,.ideas{margin:0 var(--gutter);padding:clamp(42px,5vw,82px) 0;border-bottom:1px solid #ffffff1c}
+.landing h2{font-size:clamp(36px,3.8vw,66px)}
+.nightGuide>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:36px}
+.nightGuide article{padding:0 9%;border-left:1px solid #ffffff1c}
+.nightGuide article:first-child{padding-left:0;border:0}
+.nightGuide article:last-child{padding-right:0}
+.landing article>svg{color:#cbb7ff;width:28px;height:28px;stroke-width:1.55;flex:none}
+.landing h3{margin:18px 0 8px;font-size:1.2rem;letter-spacing:-.025em}
+.landing article p{color:#b3b9ce;line-height:1.65;margin:0;max-width:48ch}
+.ideas{display:grid;grid-template-columns:1fr 1.15fr;gap:32px}
+.ideas article{display:flex;gap:20px;padding:22px 0;border-top:1px solid #ffffff19}
+.ideas article:first-child{border:0;padding-top:0}
+.ideas h3{margin-top:0}
+.landing footer{padding-block:28px;flex-wrap:wrap}
+.inviteDialog{position:fixed;width:min(420px,92vw);max-height:85dvh;padding:28px;background:#14192c;border:1px solid #404561;color:white;border-radius:22px;box-shadow:0 20px 90px #0009}
+.inviteDialog::backdrop{background:#040614c9}
+.inviteDialog h2{font-size:1.25rem;margin:0 42px 12px 0}
+.inviteDialog p{font-size:.91rem;line-height:1.55;color:#c2c8df}
+.inviteDialog label{font-size:.85rem}
+.inviteDialog input,.inviteDialog button{width:100%;min-height:46px;border-radius:11px;border:1px solid #404561;background:#0b1020;color:inherit;padding:10px;margin-top:9px}
+.inviteDialog input{font:16px monospace}
+.inviteDialog button{display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+.inviteDialog button svg{width:18px}
+.inviteDialog .copyInvite{background:#cbb7ff;color:#171127;font-weight:650}
+.inviteDialog .closeDialog{position:absolute;right:12px;top:4px;width:44px;background:none;border:none}
+.login-card,.login-card form,.login-card label,.login-card input,.login-card fieldset,.room-pill,.player-head>div,.people-list>div>div{min-width:0;max-width:100%}
+.login-card h2{letter-spacing:-.04em}
+.login-card input{font-size:16px}
+.app>header{height:auto;min-height:72px;padding-block:9px}
+.room-pill{white-space:normal;overflow-wrap:anywhere;height:auto}
+.player-head,.reactions,.camera-controls{flex-wrap:wrap}
+.chat-message p,.people-list b,.camera-box p{overflow-wrap:anywhere}
+@media(max-width:1000px){
+.nightHero:before{background-position:center,center,62% center}
+.heroCopy p{max-width:42%}
+.landing nav{gap:18px}
+}
 @media(max-width:760px){
+.landing header{padding-block:12px}
 .landing nav a:not(.outlineLink){display:none}
-.landing header{padding:12px 0 18px}
-.landing .outlineLink,.landing .startLink{padding:12px 15px}
-.nightHero{background:linear-gradient(0deg,#101226 0%,#101226 48%,transparent 76%),url('/movie-night.webp') center top/auto 54% no-repeat,#101226}
-.nightHero>div{padding:clamp(242px,64vw,325px) 22px 30px}
-.nightHero h1{font-size:clamp(37px,11vw,56px)}
-.nightHero p{max-width:100%;margin:16px 0 22px;font-size:.95rem}
-.nightGuide{padding:34px 0}
-.nightGuide>div{grid-template-columns:1fr;gap:24px}
-.nightGuide article{display:grid;grid-template-columns:26px 1fr;gap:6px 14px}
+.landing .brand{font-size:.97rem}
+.landing .outlineLink,.landing .startLink{padding-inline:16px}
+.nightHero{display:block;min-height:0;background:#090c19}
+.nightHero:before{position:relative;display:block;height:clamp(235px,65vw,380px);background:linear-gradient(0deg,#090c19,transparent 38%),url('/movie-night.webp') 90% center/auto 100% no-repeat}
+.heroCopy{padding:0 var(--gutter) 18px;text-align:center;margin-top:-8px}
+.nightHero h1{font-size:clamp(39px,11.7vw,68px)}
+.heroCopy p{max-width:390px;margin:18px auto 24px;font-size:1rem}
+.nightActions,.heroCopy small{justify-content:center}
+.heroCopy small{font-size:.74rem}
+.nightActions a{min-height:48px;font-size:.9rem}
+.nightGuide>div,.ideas{grid-template-columns:1fr;gap:24px}
+.nightGuide article{border:0;padding:0;display:grid;grid-template-columns:28px 1fr;gap:6px 16px}
 .nightGuide h3{margin:0}
 .nightGuide p{grid-column:2}
-.landing footer{flex-wrap:wrap;gap:18px}
+.landing article p{font-size:.94rem}
+.ideas>div{margin-top:6px}
+.app>header{min-height:64px;gap:6px}
+.app .brand{min-width:0}
+.app .brand>span{flex:none}
+.app .top-actions button,.chat-input button,.reactions button{min-height:40px}
 }
+@media(max-width:370px){
+.landing{--gutter:14px}
+.nightActions{gap:7px}
+.nightActions a{padding-inline:11px;gap:5px}
+.heroCopy small{font-size:.7rem}
+.login-page{padding-inline:12px}
+}
+@media(max-width:300px){.landing header,.app>header{display:flex;flex-wrap:wrap}}
+@media(prefers-reduced-motion:no-preference){.landing a{transition:background .2s,transform .2s}.landing .startLink:hover{background:#e4d9ff;transform:translateY(-2px)}}

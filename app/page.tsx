@@ -15,6 +15,9 @@ import {
   ExternalLink,
   Link2,
   LogOut,
+  Lock,
+  LockOpen,
+  X,
   MessageCircle,
   Pause,
   Play,
@@ -35,6 +38,8 @@ type Msg = {
   created_at: number;
 };
 type Room = {
+  host: boolean;
+  locked: boolean;
   id: string;
   name: string;
   media_url: string;
@@ -57,6 +62,22 @@ const colors = [
   "#d96cff",
 ];
 const initials = (n: string) => n.trim().slice(0, 2).toUpperCase();
+function invitation(value: string) {
+  let raw = value.trim();
+  if (URL.canParse(raw)) {
+    const link = new URL(raw);
+    if (link.origin !== location.origin) return "";
+    raw =
+      new URLSearchParams(link.hash.slice(1)).get("room") ||
+      link.searchParams.get("room") ||
+      "";
+  }
+  raw = raw.toUpperCase();
+  if (/^[A-F0-9 -]+$/.test(raw) && raw.replace(/[ -]/g, "").length === 32)
+    return raw.replace(/[ -]/g, "");
+  return /^[A-Z0-9-]{1,12}$/.test(raw) ? raw : "";
+}
+class AccessError extends Error {}
 async function post(body: Record<string, unknown>) {
   const r = await fetch("/api/room", {
       method: "POST",
@@ -65,6 +86,7 @@ async function post(body: Record<string, unknown>) {
       body: JSON.stringify(body),
     }),
     d = await r.json();
+  if (r.status === 403 || r.status === 404) throw new AccessError(d.error);
   if (!r.ok) throw new Error(d.error || "Something went wrong");
   return d;
 }
@@ -84,6 +106,10 @@ export default function Home() {
     [copied, setCopied] = useState(false),
     [camera, setCamera] = useState(false),
     [tab, setTab] = useState<"chat" | "people">("chat");
+  const inviteDialog = useRef<HTMLDialogElement>(null);
+  const requestId = useRef("");
+  const entering = useRef(false);
+  const [locking, setLocking] = useState(false);
   const [id, setId] = useState<string>(""),
     color = useMemo(
       () => colors[Math.floor(Math.random() * colors.length)],
@@ -95,19 +121,17 @@ export default function Home() {
     chat = useRef<HTMLDivElement>(null),
     generation = useRef(0);
   useEffect(() => {
-    let secret = crypto.randomUUID() as string;
-    try {
-      secret = sessionStorage.getItem("sky-session") || secret;
-      sessionStorage.setItem("sky-session", secret);
-    } catch {}
-    setId(secret);
+    setId(history.state?.skyGuest || crypto.randomUUID());
+    requestId.current = crypto.randomUUID();
     try {
       setName(
         JSON.parse(localStorage.getItem("sky-profile") || "{}").name || "",
       );
     } catch {}
     const params = new URLSearchParams(location.search);
-    const q = params.get("room"),
+    const q =
+        new URLSearchParams(location.hash.slice(1)).get("room") ||
+        params.get("room"),
       start = params.get("start");
     if (q || start === "join" || start === "create") {
       setCode(q?.toUpperCase() || "");
@@ -136,6 +160,14 @@ export default function Home() {
       } catch {}
     }
   }, [view]);
+  useEffect(() => {
+    function followInvite() {
+      if (new URLSearchParams(location.hash.slice(1)).has("room"))
+        location.reload();
+    }
+    window.addEventListener("hashchange", followInvite);
+    return () => window.removeEventListener("hashchange", followInvite);
+  }, []);
   const [member, setMember] = useState(""),
     [offline, setOffline] = useState(false),
     [sending, setSending] = useState(false),
@@ -156,13 +188,36 @@ export default function Home() {
   }
   const enter = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (entering.current) return;
     if (!name.trim()) return setError("Enter your display name");
-    if (mode === "join" && !code.trim()) return setError("Enter a room code");
+    const key = invitation(code);
+    if (mode === "join" && !key)
+      return setError("Paste the full invitation link or room code.");
+    entering.current = true;
     setBusy(true);
     setError("");
     try {
-      const r = await post({ action: mode, roomId: code, roomName, ...me });
+      let participantId = id;
+      if (mode === "join") {
+        try {
+          participantId = sessionStorage.getItem("sky-host:" + key) || id;
+        } catch {}
+      }
+      const r = await post({
+        action: mode,
+        roomId: key,
+        roomName,
+        requestId: requestId.current,
+        ...me,
+        participantId,
+      });
+      setId(participantId);
+      if (r.data.room.host) {
+        try {
+          sessionStorage.setItem("sky-host:" + r.roomId, participantId);
+        } catch {}
+      }
+      requestId.current = crypto.randomUUID();
       try {
         localStorage.setItem("sky-profile", JSON.stringify({ name }));
       } catch {}
@@ -174,10 +229,15 @@ export default function Home() {
       setData(r.data);
       setUrl(r.data.room.media_url);
       setView("room");
-      history.replaceState(null, "", "?room=" + r.roomId);
+      history.replaceState(
+        { ...history.state, skyGuest: participantId },
+        "",
+        "/#room=" + r.roomId,
+      );
     } catch (e) {
       report(e);
     } finally {
+      entering.current = false;
       setBusy(false);
     }
   };
@@ -195,9 +255,21 @@ export default function Home() {
       clock.current = r.data.serverTime - (start + Date.now()) / 2;
       revision.current = r.data.room.updated_at;
       setData(r.data);
-    } catch {
-      if (session === generation.current && request === sequence.current)
-        setOffline(true);
+    } catch (e) {
+      if (session !== generation.current || request !== sequence.current)
+        return;
+      if (e instanceof AccessError) {
+        generation.current++;
+        pending.current = 0;
+        queue.current = Promise.resolve();
+        setView("login");
+        setMode("join");
+        setData(null);
+        setCamera(false);
+        setMsg("");
+        setSending(false);
+        report(e);
+      } else setOffline(true);
     }
   }, [code, me]);
   useEffect(() => {
@@ -301,7 +373,7 @@ export default function Home() {
     }
   }
   async function copy() {
-    const link = location.origin + "/?room=" + code;
+    const link = location.origin + "/#room=" + code;
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
@@ -309,6 +381,29 @@ export default function Home() {
     } catch {
       window.prompt("Copy your invitation link", link);
     }
+  }
+  async function toggleLock() {
+    if (!data?.room.host || locking) return;
+    setLocking(true);
+    setError("");
+    try {
+      await post({
+        action: "lock",
+        roomId: code,
+        ...me,
+        locked: !data.room.locked,
+      });
+      await refresh();
+    } catch (e) {
+      report(e);
+    } finally {
+      setLocking(false);
+    }
+  }
+  function switchMode(next: "join" | "create") {
+    setMode(next);
+    setError("");
+    history.replaceState(history.state, "", "/?start=" + next);
   }
   async function toggleCam() {
     const request = ++cameraRequest.current;
@@ -342,6 +437,7 @@ export default function Home() {
     pending.current = 0;
     queue.current = Promise.resolve();
     void post({ action: "leave", roomId: code, ...me }).catch(() => {});
+    setId(crypto.randomUUID());
     setView("landing");
     setData(null);
     setMsg("");
@@ -368,20 +464,28 @@ export default function Home() {
             <Cloud />
             Sky & Clouds
           </div>
-          <h2>Enter the watch party</h2>
-          <p>No password needed. Choose a display name.</p>
+          <h2>
+            {mode === "create" ? "Start a watch party" : "Join a watch party"}
+          </h2>
+          <p>
+            {mode === "create"
+              ? "Name your room, then invite the people you want to watch with."
+              : "Use the invitation from your host. Your display name will be visible in the room."}
+          </p>
           <div className="mode">
             <button
               className={mode === "join" ? "active" : ""}
               disabled={busy}
-              onClick={() => setMode("join")}
+              aria-pressed={mode === "join"}
+              onClick={() => switchMode("join")}
             >
               Join room
             </button>
             <button
               className={mode === "create" ? "active" : ""}
               disabled={busy}
-              onClick={() => setMode("create")}
+              aria-pressed={mode === "create"}
+              onClick={() => switchMode("create")}
             >
               Create room
             </button>
@@ -399,12 +503,18 @@ export default function Home() {
               </label>
               {mode === "join" ? (
                 <label>
-                  ROOM CODE
+                  INVITATION LINK OR ROOM CODE
                   <input
                     value={code}
-                    onChange={(e) => setCode(e.target.value.toUpperCase())}
-                    maxLength={12}
-                    placeholder="SKY123"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    onChange={(e) => {
+                      setCode(e.target.value);
+                      setError("");
+                    }}
+                    maxLength={600}
+                    placeholder="Paste link or code"
                   />
                 </label>
               ) : (
@@ -434,7 +544,9 @@ export default function Home() {
             </fieldset>
           </form>
           <div className="privacy">
-            ● Only people with the room code can join.
+            {mode === "create"
+              ? "Keep your invitation private. You can lock the room once everyone joins."
+              : "Anyone with the invitation can join an unlocked room and read recent messages."}
           </div>
         </section>
       </main>
@@ -457,10 +569,13 @@ export default function Home() {
         <div className="room-pill">
           <span />
           LIVE · {room?.name}
-          <b>{code}</b>
+          <b>{room?.locked ? "Locked" : room?.host ? "Host" : ""}</b>
         </div>
         <div className="top-actions">
-          <button aria-label="Copy invitation" onClick={copy}>
+          <button
+            aria-label="Invite and manage access"
+            onClick={() => inviteDialog.current?.showModal()}
+          >
             {copied ? <Check /> : <Link2 />}
             {copied ? "Copied" : "Invite"}
           </button>
@@ -470,7 +585,7 @@ export default function Home() {
         </div>
       </header>
       <div className="mobile-room">
-        {room?.name} · {code}
+        {room?.name} {room?.locked ? " · Locked" : room?.host ? " · Host" : ""}
       </div>
       {offline && (
         <div role="status" className="notice">
@@ -482,6 +597,46 @@ export default function Home() {
           {error}
         </div>
       )}
+      <dialog
+        className="inviteDialog"
+        ref={inviteDialog}
+        aria-labelledby="inviteTitle"
+      >
+        <button
+          className="closeDialog"
+          aria-label="Close invitation"
+          onClick={() => inviteDialog.current?.close()}
+        >
+          <X />
+        </button>
+        <h2 id="inviteTitle">Invite to your room</h2>
+        <p>
+          {room?.locked
+            ? "This room is locked. New guests can join when the host unlocks it."
+            : "Share privately. Anyone with this link can join, read recent chat and control playback."}
+        </p>
+        <label>
+          Room code
+          <input readOnly value={code} onFocus={(e) => e.target.select()} />
+        </label>
+        <button className="copyInvite" onClick={copy}>
+          {copied ? <Check /> : <Copy />}
+          {copied ? "Copied" : "Copy invitation link"}
+        </button>
+        {room?.host && (
+          <>
+            <button disabled={locking} onClick={toggleLock}>
+              {room.locked ? <LockOpen /> : <Lock />}
+              {room.locked ? "Unlock room" : "Lock room"}
+            </button>
+            <p>
+              Locking blocks new guests. Keep this host tab open to manage
+              access.
+            </p>
+          </>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </dialog>
       <section className="workspace">
         <div className="stage">
           <section className="player-card">

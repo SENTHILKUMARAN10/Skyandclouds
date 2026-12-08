@@ -22,6 +22,19 @@ function database() {
           "utf8",
         ),
       );
+    if (
+      !db
+        .prepare(
+          "SELECT 1 FROM pragma_table_info('rooms') WHERE name='host_id'",
+        )
+        .get()
+    )
+      db.exec(
+        readFileSync(
+          join(process.cwd(), "drizzle", "0001_room_access.sql"),
+          "utf8",
+        ),
+      );
     db.exec("COMMIT");
     connection = db;
     return db;

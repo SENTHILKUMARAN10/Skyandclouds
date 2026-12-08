@@ -6,10 +6,15 @@ const reply = (body: unknown, status = 200) =>
   });
 const fail = (error: string, status = 400) => reply({ error }, status);
 const clean = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const code = (v: unknown) => {
-  const s = clean(v).toUpperCase();
-  return /^[A-Z0-9-]{1,12}$/.test(s) ? s : "";
-};
+async function hash(value: string) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value),
+  );
+  return Array.from(new Uint8Array(digest), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
+}
 function validMedia(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 2048 || !URL.canParse(value))
     return false;
@@ -19,7 +24,7 @@ function validMedia(value: unknown): value is string {
 function query(sql: string, ...args: (string | number)[]) {
   return env.DB.prepare(sql).bind(...args);
 }
-async function snapshot(id: string) {
+async function snapshot(id: string, member: string) {
   const room = (await query("SELECT * FROM rooms WHERE id=?", id).all())
     .results[0];
   if (!room) return null;
@@ -37,26 +42,35 @@ async function snapshot(id: string) {
       id,
     ).all()
   ).results.reverse();
-  return { room, participants, messages, serverTime: Date.now() };
+  const { host_id, ...details } = room;
+  return {
+    room: {
+      ...details,
+      host: host_id === member,
+      locked: Boolean(room.locked),
+    },
+    participants,
+    messages,
+    serverTime: Date.now(),
+  };
 }
-export async function GET(req: Request) {
-  const id = code(new URL(req.url).searchParams.get("room"));
-  if (!id) return fail("Enter a valid room code");
-  try {
-    const data = await snapshot(id);
-    return data ? reply(data) : fail("Room not found", 404);
-  } catch {
-    return unavailable();
-  }
-}
-async function exists(id: string) {
-  return (
-    (await query("SELECT id FROM rooms WHERE id=?", id).all()).results.length >
-    0
-  );
+export function GET() {
+  return fail("Join the room to view it.", 405);
 }
 const unavailable = () => fail("Room service unavailable. Please retry.", 503);
 export async function POST(req: Request) {
+  const origin = req.headers.get("origin");
+  const site = req.headers.get("sec-fetch-site");
+  if (
+    site === "cross-site" ||
+    site === "same-site" ||
+    (!site &&
+      origin &&
+      (!URL.canParse(origin) || new URL(origin).host !== new URL(req.url).host))
+  )
+    return fail("Open the invitation on this site.", 403);
+  if (Number(req.headers.get("content-length")) > 32768)
+    return fail("Request too large", 413);
   if (
     !req.headers
       .get("content-type")
@@ -76,47 +90,107 @@ export async function POST(req: Request) {
   const action = p.action,
     name = clean(p.name),
     secret = clean(p.participantId);
-  let id = code(p.roomId);
+  let invite = clean(p.roomId).toUpperCase();
   if (
-    !["create", "join", "heartbeat", "leave", "message", "sync"].includes(
-      action,
-    )
+    ![
+      "create",
+      "join",
+      "heartbeat",
+      "leave",
+      "message",
+      "sync",
+      "lock",
+    ].includes(action)
   )
     return fail("Unknown action");
   if (!name || name.length > 28 || !/^[-a-zA-Z0-9_]{16,100}$/.test(secret))
     return fail("Enter a name and reconnect");
-  if (action !== "create" && !id) return fail("Enter a valid room code");
+  if (action !== "create" && !/^(?:[A-Z0-9-]{1,12}|[A-F0-9]{32})$/.test(invite))
+    return fail("Enter a valid room code");
   const color = /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : "#7c6cff";
   const now = Date.now();
   try {
     if (action === "create") {
+      const nonce = clean(p.requestId) || crypto.randomUUID();
+      if (!/^[a-f0-9-]{36}$/i.test(nonce)) return fail("Invalid request ID");
+      // Retrying the same creation request returns the same invitation.
+      invite = (await hash("invite:" + secret + ":" + nonce))
+        .slice(0, 32)
+        .toUpperCase();
+    }
+    // Older rooms use their original short code as the database key.
+    const id = invite.length === 32 ? await hash("room:" + invite) : invite;
+    const member = await hash(id + ":" + secret);
+    if (action === "create") {
       const title = clean(p.roomName) || name + "'s watch party";
       if (title.length > 50) return fail("Room name too long");
-      for (let attempt = 0; attempt < 4; attempt++) {
-        id = crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase();
-        if (
-          (
-            await query(
-              "INSERT OR IGNORE INTO rooms(id,name,updated_at,created_at) VALUES(?,?,?,?)",
-              id,
-              title,
-              now,
-              now,
-            ).run()
-          ).meta.changes
-        )
-          break;
-        if (attempt === 3) return unavailable();
-      }
-    } else if (!(await exists(id)))
-      return fail("Room not found. Check the invitation code.", 404);
-    const digest = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(id + ":" + secret),
-    );
-    const member = Array.from(new Uint8Array(digest), (v) =>
-      v.toString(16).padStart(2, "0"),
-    ).join("");
+      await query(
+        "INSERT OR IGNORE INTO rooms(id,name,updated_at,created_at,host_id) VALUES(?,?,?,?,?)",
+        id,
+        title,
+        now,
+        now,
+        member,
+      ).run();
+    }
+    const room = (
+      await query("SELECT host_id,locked FROM rooms WHERE id=?", id).all()
+    ).results[0];
+    if (!room) return fail("Room unavailable. Check the invitation.", 404);
+    if (action === "create" && room.host_id !== member)
+      return fail("Please create a new room.", 409);
+    if (action === "join" || action === "create") {
+      // Check the lock in the insert so a simultaneous lock cannot admit a new guest.
+      const admitted = await query(
+        `INSERT INTO participants(id,room_id,name,color,last_seen)
+        SELECT ?,id,?,?,? FROM rooms WHERE id=? AND
+        (locked=0 OR host_id=? OR EXISTS(SELECT 1 FROM participants WHERE room_id=? AND id=? AND last_seen>?))
+        ON CONFLICT(id) DO UPDATE SET name=excluded.name,color=excluded.color,last_seen=excluded.last_seen`,
+        member,
+        name,
+        color,
+        now,
+        id,
+        member,
+        id,
+        member,
+        now - 30000,
+      ).run();
+      if (!admitted.meta.changes)
+        return fail(
+          "The host has locked this room. Ask them to unlock it.",
+          403,
+        );
+    } else {
+      const participant = (
+        await query(
+          "SELECT name,last_seen FROM participants WHERE room_id=? AND id=?",
+          id,
+          member,
+        ).all()
+      ).results[0];
+      if (
+        !participant ||
+        (room.locked &&
+          room.host_id !== member &&
+          Number(participant.last_seen) < now - 30000)
+      )
+        return fail("Your session ended. Join the room again.", 403);
+      if (action === "message" && participant.name !== name)
+        return fail("Rejoin to change your name.", 403);
+    }
+    if (action === "lock") {
+      if (room.host_id !== member)
+        return fail("Only the host can change access.", 403);
+      if (typeof p.locked !== "boolean") return fail("Invalid lock setting");
+      await query(
+        "UPDATE rooms SET locked=? WHERE id=? AND host_id=?",
+        Number(p.locked),
+        id,
+        member,
+      ).run();
+      return reply({ ok: true });
+    }
     if (action === "leave") {
       await query(
         "DELETE FROM participants WHERE room_id=? AND id=?",
@@ -165,17 +239,16 @@ export async function POST(req: Request) {
         return fail("Playback changed on another device. Try again.", 409);
       return reply({ ok: true, updatedAt: Math.max(now, p.revision + 1) });
     }
-    await query(
-      "INSERT INTO participants(id,room_id,name,color,last_seen) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen,name=excluded.name,color=excluded.color WHERE participants.last_seen<? OR participants.name!=excluded.name OR participants.color!=excluded.color",
-      member,
-      id,
-      name,
-      color,
-      now,
-      now - 9000,
-    ).run();
+    if (action === "heartbeat")
+      await query(
+        "UPDATE participants SET last_seen=? WHERE id=? AND room_id=? AND last_seen<?",
+        now,
+        member,
+        id,
+        now - 9000,
+      ).run();
     return reply(
-      { roomId: id, member, data: await snapshot(id) },
+      { roomId: invite, member, data: await snapshot(id, member) },
       action === "create" ? 201 : 200,
     );
   } catch {

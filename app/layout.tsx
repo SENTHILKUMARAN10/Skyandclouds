@@ -9,6 +9,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  referrer: "no-referrer",
   title: "Sky & Clouds — Watch Together",
   description:
     "Watch videos together in a shared room with synchronized playback, chat and reactions.",
