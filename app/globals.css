@@ -118,3 +118,9 @@ body{--top-clearance:env(safe-area-inset-top,0px);padding:var(--top-clearance) e
 }
 @media(max-width:300px){.landing header,.app>header{display:flex;flex-wrap:wrap}}
 @media(prefers-reduced-motion:no-preference){.landing a{transition:background .2s,transform .2s}.landing .startLink:hover{background:#e4d9ff;transform:translateY(-2px)}}
+
+.skyMark{display:block;border-radius:27%;object-fit:contain}
+.brand>span>.skyMark{width:100%;height:100%}
+.mini-brand .skyMark{width:30px;height:30px}
+.empty-player .skyMark{width:100%;height:100%;object-fit:cover}
+.app footer .skyMark{width:22px;height:22px}

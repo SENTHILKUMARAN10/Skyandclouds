@@ -1,6 +1,4 @@
 import {
-  Cloud,
-  Sparkles,
   ArrowRight,
   Link2,
   Play,
@@ -17,8 +15,7 @@ function Brand() {
   return (
     <div className="brand">
       <span>
-        <Cloud />
-        <Sparkles />
+        <img className="skyMark" src="/sky-icon.png" alt="" width="38" height="38" />
       </span>
       <b>
         Sky <i>&amp;</i> Clouds

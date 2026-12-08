@@ -10,7 +10,6 @@ import {
 } from "react";
 import {
   Check,
-  Cloud,
   Copy,
   ExternalLink,
   Link2,
@@ -23,7 +22,6 @@ import {
   Play,
   RotateCcw,
   Send,
-  Sparkles,
   Users,
   Video,
   VideoOff,
@@ -461,7 +459,7 @@ export default function Home() {
             ← Home
           </a>
           <div className="mini-brand">
-            <Cloud />
+            <img className="skyMark" src="/sky-icon.png" alt="" width="38" height="38" />
             Sky & Clouds
           </div>
           <h2>
@@ -559,8 +557,7 @@ export default function Home() {
       <header>
         <div className="brand">
           <span>
-            <Cloud />
-            <Sparkles />
+            <img className="skyMark" src="/sky-icon.png" alt="" width="38" height="38" />
           </span>
           <b>
             Sky <i>&</i> Clouds
@@ -704,7 +701,7 @@ export default function Home() {
               ) : (
                 <div className="empty-player">
                   <span>
-                    <Cloud />
+                    <img className="skyMark" src="/sky-icon.png" alt="" width="38" height="38" />
                   </span>
                   <h2>Paste a direct video link</h2>
                   <p>
@@ -932,7 +929,7 @@ export default function Home() {
       </section>
       <footer>
         <span>
-          <Cloud />
+          <img className="skyMark" src="/sky-icon.png" alt="" width="38" height="38" />
           Sky & Clouds
         </span>
         <p>Made for the moments between the miles.</p>

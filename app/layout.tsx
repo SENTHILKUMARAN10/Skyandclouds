@@ -14,8 +14,8 @@ export const metadata: Metadata = {
   description:
     "Watch videos together in a shared room with synchronized playback, chat and reactions.",
   icons: {
-    icon: "/favicon.svg",
-    shortcut: "/favicon.svg",
+    icon: "/sky-icon.png",
+    shortcut: "/sky-icon.png",
   },
 };
 
